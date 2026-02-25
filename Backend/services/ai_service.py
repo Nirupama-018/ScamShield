@@ -1,90 +1,151 @@
 import json
+import re
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer, pipeline
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import BitsAndBytesConfig
 
-# === Model Setup ===
-MODEL_NAME = "gpt2-medium"
-device = 0 if torch.cuda.is_available() else -1
+# ==========================
+# Model Setup (Qwen 7B 4-bit)
+# ==========================
 
-print("Loading ScamShield AI model...")
-tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-model = AutoModelForCausalLM.from_pretrained(MODEL_NAME)
+MODEL_NAME = "Qwen/Qwen2.5-7B-Instruct"
 
-generator = pipeline(
-    "text-generation",
-    model=model,
-    tokenizer=tokenizer,
-    device=device
+print("Loading ScamShield AI (Qwen 7B)...")
+
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_compute_dtype=torch.float16,
+    bnb_4bit_use_double_quant=True,
+    bnb_4bit_quant_type="nf4"
 )
+
+tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+
+model = AutoModelForCausalLM.from_pretrained(
+    MODEL_NAME,
+    quantization_config=bnb_config,
+    device_map="auto"
+)
+
+model.eval()
 
 print("AI model loaded successfully.")
 
-# === Prompt Template ===
-FEW_SHOT_PROMPT = """
-You are a cybersecurity assistant. Analyze the input message and respond ONLY in JSON with keys:
-- scam_type (phishing, lottery, spoofing, unknown)
-- score (0-100, risk likelihood)
-- psychological_tactics (list of tactics: urgency, authority, fear, greed)
-- explanation (short reasoning)
-- suggested_action (what user should do)
 
-Example:
-Message: "Congratulations! You won a free iPhone! Claim now!"
-Output:
-{
-  "scam_type": "lottery",
-  "score": 85,
-  "psychological_tactics": ["urgency", "greed"],
-  "explanation": "Promises free prize to lure user.",
-  "suggested_action": "Do not click any links or provide personal info."
-}
+# ==========================
+# Guardrail Config
+# ==========================
+
+ALLOWED_TYPES = [
+    "phishing",
+    "loan_scam",
+    "courier_scam",
+    "kyc_scam",
+    "virtual_arrest",
+    "lottery_scam",
+    "job_scam",
+    "unknown"
+]
+
+
+SYSTEM_PROMPT = """
+You are ScamShield AI.
+
+Return ONLY valid JSON with these exact keys:
+scam_type
+risk_score
+tactics_used
+impersonation_detected
+explanation
+recommended_action
+
+Rules:
+- scam_type must be one of: phishing, loan_scam, courier_scam, kyc_scam,
+  virtual_arrest, lottery_scam, job_scam, unknown
+- risk_score must be an integer between 0 and 100.
+- If the message is normal conversation:
+    scam_type = "unknown"
+    risk_score <= 20
+    tactics_used = []
+    recommended_action = "No action required."
+Do not output anything outside JSON.
 """
 
-# === Robust JSON extraction ===
-def extract_json_from_text(text: str):
-    stack = []
-    start = None
 
-    for i, c in enumerate(text):
-        if c == '{':
-            if start is None:
-                start = i
-            stack.append('{')
-        elif c == '}' and stack:
-            stack.pop()
-            if not stack:
-                try:
-                    return json.loads(text[start:i+1])
-                except:
-                    return None
-    return None
+# ==========================
+# Core AI Function
+# ==========================
 
+def analyze_ai(message):
 
-# === Core AI Function ===
-def analyze_ai(message: str):
-    prompt = FEW_SHOT_PROMPT + f'\nMessage: "{message}"\nOutput:'
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": message}
+    ]
 
-    try:
-        output = generator(
-            prompt,
-            max_new_tokens=150,
-            do_sample=True,
-            temperature=0.7
-        )[0]["generated_text"]
+    prompt = tokenizer.apply_chat_template(
+        messages,
+        tokenize=False,
+        add_generation_prompt=True
+    )
 
-        data = extract_json_from_text(output)
+    inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
 
-        if not data:
-            raise ValueError("No valid JSON found")
+    with torch.no_grad():
+        outputs = model.generate(
+            **inputs,
+            max_new_tokens=250,
+            do_sample=False,     # deterministic (like Colab)
+            temperature=0.0
+        )
 
-        return data
+    decoded = tokenizer.decode(outputs[0], skip_special_tokens=True)
 
-    except Exception as e:
-        print("LLM error:", e)
+    # ==========================
+    # JSON Extraction
+    # ==========================
+
+    match = re.search(r"\{.*\}", decoded, re.DOTALL)
+
+    if not match:
         return {
             "scam_type": "unknown",
-            "score": 50,
-            "psychological_tactics": [],
-            "explanation": "AI Service failed to analyze the message.",
-            "suggested_action": "Exercise caution and avoid sharing personal information."
+            "risk_score": 0,
+            "tactics_used": [],
+            "impersonation_detected": False,
+            "explanation": "Model output parsing failed.",
+            "recommended_action": "No action required."
         }
+
+    try:
+        data = json.loads(match.group())
+    except:
+        return {
+            "scam_type": "unknown",
+            "risk_score": 0,
+            "tactics_used": [],
+            "impersonation_detected": False,
+            "explanation": "Invalid JSON format from model.",
+            "recommended_action": "No action required."
+        }
+
+    # ==========================
+    # Hard Enforcement Layer
+    # ==========================
+
+    if data.get("scam_type") not in ALLOWED_TYPES:
+        data["scam_type"] = "unknown"
+
+    try:
+        data["risk_score"] = int(data.get("risk_score", 0))
+    except:
+        data["risk_score"] = 0
+
+    data["risk_score"] = max(0, min(100, data["risk_score"]))
+
+    if data["scam_type"] == "unknown":
+        data["risk_score"] = min(data["risk_score"], 20)
+        data["tactics_used"] = []
+        data["recommended_action"] = "No action required."
+
+    return data
