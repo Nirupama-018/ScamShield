@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+flask
+pandas
+numpy
+scikit-learn
+joblib
+pickle-mixin
+python-multipart
+pydantic
