@@ -107,6 +107,15 @@ export function MultimodalInput({ onAnalyze, isLoading, seniorMode }: Multimodal
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="mb-4 rounded-lg bg-blue-50 border border-blue-200 p-4">
+    <p className="font-semibold text-blue-900">
+      🛡️ ScamShield is actively protecting you
+    </p>
+    <p className="text-sm text-blue-700 mt-1">
+      Messages are checked against real scam patterns used by cyber criminals.
+    </p>
+  </div>
+
           {/* District Selection */}
 <div className="space-y-2">
   <Label className={seniorMode ? 'text-lg' : ''}>
@@ -316,8 +325,8 @@ export function MultimodalInput({ onAnalyze, isLoading, seniorMode }: Multimodal
               ) : (
                 <>
                   <Shield className="mr-2 h-5 w-5" />
-                  Analyze Now
-                </>
+                    Check for Scam Risk                
+                  </>
               )}
             </Button>
             

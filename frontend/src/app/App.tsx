@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { FloatingQuickAccessBall } from "./components/FloatingQuickAccessBall";
+import { QuickAnalyzeModal } from "./components/QuickAnalyzeModal";
 import { Shield, Users, GraduationCap, Menu, X } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Switch } from './components/ui/switch';
@@ -25,7 +27,7 @@ export default function App() {
   const [communityReports] = useState(() => generateMockCommunityReports());
   const [activeSection, setActiveSection] = useState<NavSection>('analyze');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
+  const [quickOpen, setQuickOpen] = useState(false);
   const threatTrends = analyzeThreatTrends(communityReports);
   const districtStats = getDistrictStats(communityReports);
 
@@ -66,7 +68,9 @@ export default function App() {
   psychological_tactics: aiData.psychological_tactics,
   district: district
 });
-
+toast.success("Analysis Complete", {
+  description: "Report added to Community Radar. You just helped protect others."
+});
 
     if (result.riskScore >= 60) {
       toast.error('High Risk Detected!');
@@ -88,6 +92,9 @@ export default function App() {
     setIsAnalyzing(false);
   }
 };
+const handleQuickAnalyze = async (content: string) => {
+  await handleAnalyze(content, "text", "Unknown");
+};
 
   const navItems = [
     { id: 'analyze' as NavSection, label: 'Analyze', icon: Shield },
@@ -96,7 +103,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen flex flex-col bg-gray-50">
       <Toaster />
       
       {/* Header */}
@@ -205,7 +212,17 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
+      <main className="flex-1 container mx-auto px-4 py-6">
+        {seniorMode && (
+    <div className="mb-4 rounded-lg bg-yellow-50 border border-yellow-300 p-4">
+      <p className="font-semibold text-yellow-900">
+        👴 Senior Protection Mode Active
+      </p>
+      <p className="text-sm text-yellow-800">
+        Explanations are simplified and safer actions are highlighted.
+      </p>
+    </div>
+  )}
         <AnimatePresence mode="wait">
           {/* Analyze Section */}
           {activeSection === 'analyze' && (
@@ -238,8 +255,11 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
             >
-              <CommunityRadar trends={threatTrends} districtStats={districtStats} />
-            </motion.div>
+<CommunityRadar
+  trends={threatTrends}
+  districtStats={districtStats}
+  seniorMode={seniorMode}
+/>            </motion.div>
           )}
 
           {/* Awareness Lab Section */}
@@ -257,7 +277,7 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="mt-16 py-6 border-t bg-white">
+      <footer className="py-6 border-t bg-white">
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="text-center md:text-left">
@@ -275,6 +295,20 @@ export default function App() {
           </div>
         </div>
       </footer>
+      {/* Floating Quick Access Ball */}
+      <FloatingQuickAccessBall
+        onOpen={() => setQuickOpen(true)}
+        seniorMode={seniorMode}
+      />
+
+      {/* Quick Analyze Modal */}
+      {quickOpen && (
+        <QuickAnalyzeModal
+          onClose={() => setQuickOpen(false)}
+          onAnalyze={handleQuickAnalyze}
+          seniorMode={seniorMode}
+        />
+      )}
     </div>
   );
 }
