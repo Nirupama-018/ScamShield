@@ -1,7 +1,7 @@
 // src/app/utils/api.ts
 
 // Update this whenever ngrok restarts
-const API_BASE = "https://hidebound-julianne-nonverminously.ngrok-free.dev";
+const API_BASE = "https://predispositional-emelda-nonaromatic.ngrok-free.dev";
 
 // Required for ngrok free tier
 const defaultHeaders = {

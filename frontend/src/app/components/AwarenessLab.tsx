@@ -126,8 +126,10 @@ export default function AwarenessLab({ seniorMode }: AwarenessLabProps) {
         {showEmailFeedback && (
           <Card className="border border-red-400 bg-red-50 p-6 max-w-3xl mx-auto">
             <h3 className="font-bold text-red-700 text-lg mb-4">
-              ⚠ You Clicked a Phishing Link
-            </h3>
+  {seniorMode
+    ? "⚠ This message is an example of a scam"
+    : "⚠ You Clicked a Phishing Link"}
+</h3>
 
             <ul className="list-disc ml-6 space-y-2 text-red-800">
               <li>Sender domain is misspelled (bankk-alert.com)</li>
@@ -135,7 +137,12 @@ export default function AwarenessLab({ seniorMode }: AwarenessLabProps) {
               <li>Threatens account suspension</li>
               <li>External suspicious verification link</li>
             </ul>
-
+            {seniorMode && (
+      <p className="mt-4 text-sm text-red-700">
+        Scammers often use fear and urgency to pressure people.
+        You are safe here — this is only a learning example.
+      </p>
+    )}
             <Button
               onClick={() => {
                 setShowEmailFeedback(false);
@@ -155,29 +162,43 @@ export default function AwarenessLab({ seniorMode }: AwarenessLabProps) {
      MAIN MENU
   ============================== */
   return (
-    <div className="space-y-6">
-
+<div className="space-y-6 min-h-[60vh]">
       <Card className="border-none shadow-lg bg-gradient-to-br from-purple-50 to-blue-50">
         <CardHeader>
           <CardTitle className={seniorMode ? "text-3xl" : "text-2xl"}>
             🎓 Awareness Lab
           </CardTitle>
           <CardDescription>
-            Choose a simulation to explore realistic scam scenarios.
-          </CardDescription>
+  Practice scam detection in a safe environment.
+  Learn how real scams manipulate people every day.
+            </CardDescription>
         </CardHeader>
       </Card>
+          {seniorMode && (
+      <div className="rounded-lg bg-yellow-50 border border-yellow-300 p-4">
+        <p className="text-lg font-semibold">
+          👴 Senior Guidance
+        </p>
+        <p className="text-base mt-1">
+          This section shows examples of common scam tricks.
+          These are only demonstrations. Nothing here is real.
+        </p>
+        <p className="text-base mt-1 text-muted-foreground">
+          Take your time. You are safe while exploring.
+        </p>
+      </div>
+    )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
 
         {/* EMAIL PHISHING CARD */}
-        <Card
-          className="cursor-pointer hover:shadow-xl border-2 hover:border-blue-300"
-          onClick={() => setMode("email")}
-        >
+          <Card
+    className="cursor-pointer hover:shadow-xl border-2 hover:border-blue-300"
+    onClick={() => setMode("email")}
+  >
           <CardHeader>
             <div className="p-3 rounded-lg bg-blue-100 w-fit">
-              <Lock className="h-6 w-6" />
+<Lock className="h-6 w-6 shrink-0" />
             </div>
             <Badge variant="outline" className="w-fit">Phishing</Badge>
             <CardTitle>Email Phishing</CardTitle>
@@ -188,21 +209,21 @@ export default function AwarenessLab({ seniorMode }: AwarenessLabProps) {
         </Card>
 
         {/* WEBSITE PHISHING CARD */}
-        <Card
-          className="cursor-pointer hover:shadow-xl border-2 hover:border-purple-300"
-          onClick={() => setMode("website")}
-        >
+        {!seniorMode && (
+    <Card
+      className="cursor-pointer hover:shadow-xl border-2 hover:border-purple-300"
+      onClick={() => setMode("website")}
+    >
           <CardHeader>
             <div className="p-3 rounded-lg bg-purple-100 w-fit">
-              <AlertTriangle className="h-6 w-6" />
-            </div>
+<AlertTriangle className="h-6 w-6 shrink-0" />            </div>
             <Badge variant="outline" className="w-fit">Website</Badge>
             <CardTitle>Website Phishing</CardTitle>
             <CardDescription>
               Interact with a fake login page simulation.
             </CardDescription>
           </CardHeader>
-        </Card>
+        </Card>)}
 
       </div>
     </div>
